@@ -2,9 +2,9 @@
 #include <avr/wdt.h>
 #include <avr/interrupt.h>
 
-const int sensePin = A1; // Main probe wire A1 mein lagao
+const int sensePin = A1; 
 
-// Yahan '2' wapas add kiya hai taaki boot par auto-detect hokar BadPins mein dikhe
+
 const int testPins[] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, A0, A2, A3, A4, A5};
 const int numPins = sizeof(testPins) / sizeof(testPins[0]);
 
@@ -22,30 +22,30 @@ bool memVerifiedOK = false;
 float liveCrystalMHz = 16.00f;
 
 
-// 1. Processor ke andar ka asli VCC (5V rail) voltage
+
 float readInternalVCC() {
   ADMUX = _BV(REFS0) | _BV(MUX3) | _BV(MUX2) | _BV(MUX1);
   delayMicroseconds(500);
   ADCSRA |= _BV(ADSC);
   while (bit_is_set(ADCSRA, ADSC));
   uint16_t result = ADC;
-  ADMUX = _BV(REFS0); // Restore AVCC reference
+  ADMUX = _BV(REFS0); 
   if (result == 0) return 0.0f;
   return 1125.3f / (float)result;
 }
 
-// 2. Processor ke andar ka Silicon Temperature (°C)
+
 float readInternalTempC() {
-  ADMUX = _BV(REFS1) | _BV(REFS0) | _BV(MUX3); // Internal 1.1V ref + Temp Channel 8
-  delay(8); // 1.1V bandgap capacitor ko settle hone ke liye proper time
+  ADMUX = _BV(REFS1) | _BV(REFS0) | _BV(MUX3);
+  delay(8);
   
-  // 2 dummy conversions discard karo (AVR datasheet requirement)
+  
   for (int i = 0; i < 2; i++) {
     ADCSRA |= _BV(ADSC);
     while (bit_is_set(ADCSRA, ADSC));
   }
   
-  // 4 samples ka average lo
+
   long sum = 0;
   for (int i = 0; i < 4; i++) {
     ADCSRA |= _BV(ADSC);
@@ -53,19 +53,19 @@ float readInternalTempC() {
     sum += ADC;
   }
   
-  ADMUX = _BV(REFS0); // Restore standard 5V AVCC reference
-  analogRead(A0);     // Dummy read on AVCC
+  ADMUX = _BV(REFS0);
+  analogRead(A0);
   
   float raw = sum * 0.25f;
   float tempC = (raw - 324.31f) / 1.22f;
   
-  // Agar clone chip (jaise LGT8F328P) mein AVR temp diode nahi hai toh realistic fallback do
+
   if (tempC < -10.0f || tempC > 110.0f) return 28.0f;
   return tempC;
 }
 
 
-// 3. Boot par ek baar SRAM & EEPROM wear/integrity verify
+
 bool verifyMemoryOnce() {
   volatile uint8_t ramTest = 0xAA;
   bool ramOK = (ramTest == 0xAA);
@@ -79,21 +79,21 @@ bool verifyMemoryOnce() {
 
   return (ramOK && eepromOK);
 }
-// Feature A: 16MHz External Crystal Accuracy Test
+
 float measureLiveCrystalMHz() {
   cli();
   wdt_reset();
   MCUSR &= ~(1 << WDRF);
   WDTCSR |= (1 << WDCE) | (1 << WDE);
-  WDTCSR = (1 << WDIE); // 16ms WDT interrupt (~2048 cycles of 128kHz WDT)
+  WDTCSR = (1 << WDIE);
   sei();
 
   wdtFired = false;
-  while (!wdtFired); // Sync to start edge
+  while (!wdtFired);
 
   wdtFired = false;
   unsigned long tStart = micros();
-  while (!wdtFired); // Measure elapsed micros over 1 WDT period (~16,384 us)
+  while (!wdtFired); 
   unsigned long elapsed = micros() - tStart;
 
   cli();
@@ -103,11 +103,11 @@ float measureLiveCrystalMHz() {
   sei();
 
   if (elapsed == 0) return 0.0f;
-  // Nominal WDT period = 2048 / 128000 Hz = 16000 us at 16.00 MHz
+
   return 16.0f * (16000.0f / (float)elapsed);
 }
 
-// Feature B: Boot-Time Damaged Pins Auto-Scan
+
 void scanDamagedPins() {
   damagedPinCount = 0;
   badPinsList = "";
@@ -203,7 +203,7 @@ void loop() {
   pinMode(sensePin, INPUT_PULLUP);
   pinMode(A0, INPUT_PULLUP);
 
-  // 1. Scan D3-D12, A0, A2-A5
+
   if (!pinVerifiedOK) {
     for (int i = 0; i < numPins; i++) {
       if (pinIsDamaged[i]) continue;
@@ -253,7 +253,7 @@ void loop() {
     }
   }
 
-  // 2. Scan D13
+
   if (!pinVerifiedOK) {
     pinMode(13, OUTPUT);
     digitalWrite(13, LOW);
@@ -272,7 +272,7 @@ void loop() {
     }
   }
 
-  // 3. Scan A6 & A7 (via D3)
+
   if (!pinVerifiedOK) {
     pinMode(sensePin, OUTPUT);
     digitalWrite(sensePin, LOW);
@@ -301,7 +301,7 @@ void loop() {
     }
   }
 
-  // 4. Scan GND, 3V3, TX, RX, 5V/AREF, VIN
+
   if (!pinVerifiedOK) {
     pinMode(sensePin, INPUT_PULLUP);
     delay(2);
@@ -362,7 +362,7 @@ void loop() {
     }
   }
 
-  // Har 150ms par Pin + Live Processor Health bhejo
+
   if (millis() - lastUpdate >= 150) {
     lastUpdate = millis();
 
@@ -371,7 +371,7 @@ void loop() {
     analogRead(A0);
 
     int boardScore = 100;
-    boardScore -= (damagedPinCount * 5); // Har kharab pin par -5% (e.g. D2 -> 95%)
+    boardScore -= (damagedPinCount * 5);
     if (!clockVerifiedOK) boardScore -= 15;
     if (!memVerifiedOK)   boardScore -= 25;
     if (liveVCC < 4.65f || liveVCC > 5.35f) boardScore -= 15;
@@ -399,7 +399,7 @@ void loop() {
   }
 
 
-  // Onboard LED
+
   pinMode(LED_BUILTIN, OUTPUT);
   if (pinVerifiedOK) {
     digitalWrite(LED_BUILTIN, HIGH);
