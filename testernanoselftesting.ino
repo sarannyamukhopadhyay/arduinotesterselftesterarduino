@@ -36,10 +36,10 @@ float readInternalVCC() {
 
 
 float readInternalTempC() {
-  ADMUX = _BV(REFS1) | _BV(REFS0) | _BV(MUX3);
-  delay(8);
+  ADMUX = _BV(REFS1) | _BV(REFS0) | _BV(MUX3); 
+  delay(8); 
   
-  
+
   for (int i = 0; i < 2; i++) {
     ADCSRA |= _BV(ADSC);
     while (bit_is_set(ADCSRA, ADSC));
@@ -47,22 +47,22 @@ float readInternalTempC() {
   
 
   long sum = 0;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 8; i++) {
     ADCSRA |= _BV(ADSC);
     while (bit_is_set(ADCSRA, ADSC));
     sum += ADC;
   }
   
-  ADMUX = _BV(REFS0);
-  analogRead(A0);
+  ADMUX = _BV(REFS0); 
+  analogRead(A0);     
   
-  float raw = sum * 0.25f;
+  float raw = sum / 8.0f;
   float tempC = (raw - 324.31f) / 1.22f;
   
-
   if (tempC < -10.0f || tempC > 110.0f) return 28.0f;
   return tempC;
 }
+
 
 
 
@@ -89,7 +89,7 @@ float measureLiveCrystalMHz() {
   sei();
 
   wdtFired = false;
-  while (!wdtFired);
+  while (!wdtFired); 
 
   wdtFired = false;
   unsigned long tStart = micros();
@@ -371,7 +371,7 @@ void loop() {
     analogRead(A0);
 
     int boardScore = 100;
-    boardScore -= (damagedPinCount * 5);
+    boardScore -= (damagedPinCount * 5); 
     if (!clockVerifiedOK) boardScore -= 15;
     if (!memVerifiedOK)   boardScore -= 25;
     if (liveVCC < 4.65f || liveVCC > 5.35f) boardScore -= 15;
@@ -391,7 +391,7 @@ void loop() {
     Serial.print("% | VCC:");
     Serial.print(liveVCC, 2);
     Serial.print("V | Temp:");
-    Serial.print((int)liveTemp);
+    Serial.print(liveTemp, 1);
     Serial.print("C | CLK:");
     Serial.print(liveCrystalMHz, 2);
     Serial.print("MHz | BadPins:");
@@ -399,7 +399,7 @@ void loop() {
   }
 
 
-
+  // Onboard LED
   pinMode(LED_BUILTIN, OUTPUT);
   if (pinVerifiedOK) {
     digitalWrite(LED_BUILTIN, HIGH);
